@@ -19,6 +19,19 @@ RESOL = os.getenv("EC_RESOL", "0p1")
 STEPS = list(range(0, 39, 3))                  # 0~36h，每 3 小时
 RETENTION_DAYS = int(os.getenv("RETENTION_DAYS", "5"))
 
+
+def _env_flag(name: str) -> bool:
+    return os.getenv(name, "").strip().lower() in ("1", "true", "yes")
+
+
+# 调试开关
+EC_SOURCE = os.getenv("EC_SOURCE", "ecmwf")                      # ecmwf / google / aws / azure
+EC_STEP_MAX = os.getenv("EC_STEP_MAX", "").strip()               # 只跑 step <= 该值（小时），如 "0"
+EC_SFC_ONLY = _env_flag("EC_SFC_ONLY")                            # 只下载地面场 sfc
+EC_SKIP_R2 = _env_flag("EC_SKIP_R2")                              # 调试时跳过 R2 上传
+if EC_STEP_MAX != "":
+    STEPS = [s for s in STEPS if s <= int(EC_STEP_MAX)]
+
 # 中国区裁剪范围
 CHINA_LAT = (15.0, 55.0)
 CHINA_LON = (70.0, 140.0)
@@ -262,10 +275,19 @@ def main():
     china_pl_store: dict[str, list[xr.DataArray]] = {}
 
     try:
-        client = Client(source="ecmwf", model="ifs", resol=RESOL)
+        client = Client(source=EC_SOURCE, model="ifs", resol=RESOL)
+        print(
+            f"[Config] source={EC_SOURCE} resol={RESOL} steps={STEPS} "
+            f"sfc_only={EC_SFC_ONLY} skip_r2={EC_SKIP_R2}"
+        )
 
         # 用 step=0 锁定最新可用的起报时次（date + time），确保后续所有 step 属于同一轮预报
-        init_dt = client.latest(type="fc", step=0, levtype="sfc", param="2t").astimezone(timezone.utc)
+        init_dt = client.latest(type="fc", step=0, levtype="sfc", param="2t")
+        # latest() 返回的是无时区的 UTC 时间；直接 astimezone 会按本机时区偏移，导致本地跑偏 8 小时
+        if init_dt.tzinfo is None:
+            init_dt = init_dt.replace(tzinfo=timezone.utc)
+        else:
+            init_dt = init_dt.astimezone(timezone.utc)
         init_date = init_dt.strftime("%Y%m%d")
         init_hour = init_dt.hour
         init_tag = init_dt.strftime("%Y%m%dT%HZ")
@@ -291,6 +313,9 @@ def main():
                 process_single_step(sfc_file, step_h, airports, airport_sfc, china_sfc_store, is_pl=False)
             finally:
                 sfc_file.unlink(missing_ok=True)
+
+            if EC_SFC_ONLY:
+                continue
 
             try:
                 print(f"[Step {step_h:02d}] Downloading PL ...")
@@ -353,7 +378,9 @@ def main():
         if save_compressed_nc(china_pl_store, china_pl_nc, init_dt):
             r2_uploads.append((china_pl_nc, f"ecmwf/china/{init_tag}/china_pl.nc", "application/x-netcdf"))
 
-        if r2_uploads:
+        if r2_uploads and EC_SKIP_R2:
+            print("[R2] EC_SKIP_R2 is set, skipping upload.")
+        elif r2_uploads:
             china_latest = tmp_dir / "china_latest.json"
             china_latest.write_text(
                 json.dumps(

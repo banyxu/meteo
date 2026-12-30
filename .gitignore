@@ -2,3 +2,4 @@
 *.idx
 *.nc
 __pycache__/
+.venv/

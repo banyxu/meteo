@@ -14,6 +14,31 @@ on:
         options:
           - 0p1
           - 0p25
+      source:
+        description: "ECMWF 数据源（调试可换镜像）"
+        required: false
+        default: "ecmwf"
+        type: choice
+        options:
+          - ecmwf
+          - google
+          - aws
+          - azure
+      step_max:
+        description: "调试：最大 step(小时)，如 0 只跑单步；留空=完整 0~36"
+        required: false
+        default: ""
+        type: string
+      sfc_only:
+        description: "调试：只下载地面场 sfc，跳过高空场 pl"
+        required: false
+        default: false
+        type: boolean
+      skip_publish:
+        description: "调试：跳过 R2 上传、提交 TAF JSON 和 Pages 部署"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -50,6 +75,10 @@ jobs:
       - name: Stream ECMWF 0.1 deg → TAF JSON & China NC
         env:
           EC_RESOL: ${{ github.event.inputs.resol || '0p1' }}
+          EC_SOURCE: ${{ github.event.inputs.source || 'ecmwf' }}
+          EC_STEP_MAX: ${{ github.event.inputs.step_max }}
+          EC_SFC_ONLY: ${{ github.event.inputs.sfc_only }}
+          EC_SKIP_R2: ${{ github.event.inputs.skip_publish }}
           RETENTION_DAYS: "5"
           R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -58,6 +87,7 @@ jobs:
         run: python scripts/fetch_ec_taf.py
 
       - name: Commit updated TAF JSON slices only (never .nc)
+        if: github.event.inputs.skip_publish != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -70,14 +100,17 @@ jobs:
           fi
 
       - name: Setup GitHub Pages
+        if: github.event.inputs.skip_publish != 'true'
         uses: actions/configure-pages@v5
 
       - name: Upload Pages artifact
+        if: github.event.inputs.skip_publish != 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: public
 
       - name: Deploy to GitHub Pages
+        if: github.event.inputs.skip_publish != 'true'
         id: deployment
         uses: actions/deploy-pages@v4
 
