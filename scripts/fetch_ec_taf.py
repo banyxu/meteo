@@ -13,6 +13,7 @@ from ecmwf.opendata import Client
 ROOT = Path(__file__).resolve().parent.parent
 AIRPORTS_FILE = ROOT / "config" / "airports.json"
 TAF_OUT_DIR = ROOT / "public" / "data" / "taf"
+NC_OUT_DIR = ROOT / "output" / "china"
 
 # 基础配置
 RESOL = os.getenv("EC_RESOL", "0p1")
@@ -267,6 +268,7 @@ def upload_and_cleanup_r2(files: list[tuple[Path, str, str]]):
 def main():
     airports = json.loads(AIRPORTS_FILE.read_text(encoding="utf-8"))
     TAF_OUT_DIR.mkdir(parents=True, exist_ok=True)
+    NC_OUT_DIR.mkdir(parents=True, exist_ok=True)
     tmp_dir = Path(tempfile.mkdtemp(prefix="ecmwf_0p1_"))
 
     airport_sfc = {ap["icao"]: {} for ap in airports}
@@ -369,8 +371,8 @@ def main():
         print(f"[TAF] Wrote {len(summary)} airport JSON files to {TAF_OUT_DIR}")
 
         # 2. 导出中国区 0.1° 高压缩 .nc（仅上传 Cloudflare R2）
-        china_sfc_nc = tmp_dir / "china_sfc.nc"
-        china_pl_nc = tmp_dir / "china_pl.nc"
+        china_sfc_nc = NC_OUT_DIR / "china_sfc.nc"
+        china_pl_nc = NC_OUT_DIR / "china_pl.nc"
         r2_uploads = []
 
         if save_compressed_nc(china_sfc_store, china_sfc_nc, init_dt):

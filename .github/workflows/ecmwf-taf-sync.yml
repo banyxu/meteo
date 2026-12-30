@@ -86,6 +86,15 @@ jobs:
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
         run: python scripts/fetch_ec_taf.py
 
+      - name: Upload China NC as artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ecmwf-china-nc-${{ github.run_number }}
+          path: output/china/*.nc
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Commit updated TAF JSON slices only (never .nc)
         if: github.event.inputs.skip_publish != 'true'
         run: |
