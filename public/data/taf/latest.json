@@ -1,0 +1,23 @@
+{
+  "init_time": "2026-12-30T00:00:00+00:00",
+  "init_tag": "20261230T00Z",
+  "updated_at": "2026-12-30T13:14:54.084962+00:00",
+  "resol": "0p1",
+  "airports": [
+    {
+      "icao": "ZSOF",
+      "name": "合肥新桥国际机场",
+      "file": "ZSOF.json"
+    },
+    {
+      "icao": "ZSSS",
+      "name": "上海虹桥国际机场",
+      "file": "ZSSS.json"
+    },
+    {
+      "icao": "ZSWX",
+      "name": "苏南硕放国际机场",
+      "file": "ZSWX.json"
+    }
+  ]
+}
